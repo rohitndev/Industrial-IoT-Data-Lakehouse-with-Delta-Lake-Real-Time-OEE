@@ -1,0 +1,36 @@
+# Local IIoT stack (optional).
+#
+# The prototype runs fully in-process with DuckDB, so Docker is NOT required to
+# run the project. This compose file mirrors the architecture's open-source
+# stack (Mosquitto + InfluxDB + Grafana) for anyone who wants to wire the
+# simulator to a real MQTT broker and Grafana dashboards.
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: de02-mosquitto
+    ports:
+      - "1883:1883"     # MQTT
+      - "9001:9001"     # MQTT over WebSockets
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf
+
+  influxdb:
+    image: influxdb:2.7
+    container_name: de02-influxdb
+    ports:
+      - "8086:8086"
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: admin
+      DOCKER_INFLUXDB_INIT_PASSWORD: changeme123
+      DOCKER_INFLUXDB_INIT_ORG: de02
+      DOCKER_INFLUXDB_INIT_BUCKET: telemetry
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: de02-grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - influxdb
