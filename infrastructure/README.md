@@ -1,6 +1,6 @@
 # Infrastructure (Terraform sketch)
 
-In the full DE-02 architecture this folder holds the Terraform that provisions
+In the full Industrial IoT Data Lakehouse architecture this folder holds the Terraform that provisions
 the GCP side of the lakehouse:
 
 | Resource            | Purpose                                            |

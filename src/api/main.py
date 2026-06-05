@@ -17,7 +17,7 @@ from src.duckdb.lakehouse import connect
 from src.duckdb import queries
 
 app = FastAPI(
-    title="DE-02 Industrial IoT Lakehouse API",
+    title="Industrial IoT Lakehouse API",
     description="Real-time OEE analytics and anomaly alerts served from DuckDB.",
     version="1.0.0",
 )
@@ -37,7 +37,7 @@ def _query(sql: str):
 @app.get("/", tags=["meta"])
 def root():
     return {
-        "service": "DE-02 Industrial IoT Lakehouse",
+        "service": "Industrial IoT Lakehouse",
         "endpoints": [
             "/health",
             "/oee/plant",

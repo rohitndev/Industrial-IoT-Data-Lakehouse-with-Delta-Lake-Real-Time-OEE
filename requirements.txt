@@ -1,4 +1,4 @@
-# DE-02 Industrial IoT Data Lakehouse - Backend Prototype
+# Industrial IoT Data Lakehouse - Backend Prototype
 # Core data + lakehouse
 duckdb==1.1.3
 pandas==2.2.3

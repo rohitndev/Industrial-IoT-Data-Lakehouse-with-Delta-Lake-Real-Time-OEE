@@ -1,14 +1,22 @@
-# DE-02 · Industrial IoT Data Lakehouse with Real-Time OEE
+# Industrial IoT Data Lakehouse with Real-Time OEE
 
-> A college-level, fully-working backend prototype of an **Industrial IoT (IIoT) Data Lakehouse** that ingests machine sensor telemetry, processes it through a Bronze → Silver → Gold medallion pipeline, computes **real-time OEE (Overall Equipment Effectiveness)**, detects anomalies with an **Isolation Forest**, and serves the results through a **DuckDB-backed REST API**.
+*A college-level, fully-working backend prototype of an Industrial IoT (IIoT) Data Lakehouse.*
 
----
+```text
+💡 Click "⋮≡" at the top right to show the table of contents.
+```
 
-## Project Overview
+## **Project Overview**
+
+![project-overview](./screenshots/project-overview.jpeg)
+
+This is an **end-to-end Data Engineering project** for the manufacturing industry that ingests machine sensor telemetry, processes it through a **Bronze → Silver → Gold medallion pipeline**, computes **real-time OEE (Overall Equipment Effectiveness)**, detects abnormal readings with an **Isolation Forest**, and serves the results through a **DuckDB-backed REST API**.
+
+**The project was created to practice and demonstrate the full cycle of a streaming data platform** — covering IoT ingestion, schema validation, medallion lakehouse storage, real-time metric computation, unsupervised anomaly detection, and an analytics serving layer — all running on a single laptop with one command.
 
 Manufacturing plants generate millions of sensor events per day from CNC machines, conveyor belts and HVAC units, but that data is usually locked inside proprietary SCADA/PLC systems. This project builds an **open lakehouse** that unifies that telemetry and turns it into actionable operations analytics.
 
-The original portfolio design runs on GCP (MQTT → Pub/Sub → Dataflow → Apache Iceberg on GCS → DuckDB + Looker/Grafana). This prototype keeps the **same architecture and data flow** but replaces the cloud services with a single laptop-friendly stack so it runs anywhere with one command:
+The original portfolio design runs on GCP (MQTT → Pub/Sub → Dataflow → Apache Iceberg on GCS → DuckDB + Looker/Grafana). This prototype keeps the **same architecture and data flow** but replaces the cloud services with a laptop-friendly stack so it runs anywhere:
 
 | Production component | Prototype stand-in |
 |----------------------|--------------------|
@@ -25,124 +33,72 @@ The original portfolio design runs on GCP (MQTT → Pub/Sub → Dataflow → Apa
 4. Flags abnormal sensor readings with an Isolation Forest model.
 5. Serves OEE metrics and anomaly alerts over a REST API.
 
----
+## **Table of Contents**:
 
-## Table of Contents
+1. [Project Architecture](#1-project-architecture)
+    - 1.1 [High-Level Architecture Diagram](#11-high-level-architecture-diagram)
+    - 1.2 [Data Flow (Medallion: Bronze → Silver → Gold)](#12-data-flow-medallion-bronze--silver--gold)
+2. [Project Structure](#2-project-structure)
+    - 2.1 [Repository Layout](#21-repository-layout)
+    - 2.2 [Module Responsibilities](#22-module-responsibilities)
+3. [Core Components](#3-core-components)
+    - 3.1 [MQTT Telemetry Simulator (Ingestion)](#31-mqtt-telemetry-simulator-ingestion)
+    - 3.2 [Streaming Pipeline (Validation + Enrichment)](#32-streaming-pipeline-validation--enrichment)
+    - 3.3 [Real-Time OEE Engine](#33-real-time-oee-engine)
+    - 3.4 [Isolation Forest Anomaly Detection](#34-isolation-forest-anomaly-detection)
+    - 3.5 [DuckDB Lakehouse + Analyst Queries](#35-duckdb-lakehouse--analyst-queries)
+    - 3.6 [FastAPI Serving Layer](#36-fastapi-serving-layer)
+4. [Prerequisites](#4-prerequisites)
+5. [Steps to Run This Project](#5-steps-to-run-this-project)
+6. [API Reference](#6-api-reference)
+7. [Testing](#7-testing)
+8. [Kaggle Notebook](#8-kaggle-notebook)
+9. [Conclusion](#9-conclusion)
+10. [Appendix](#10-appendix)
+    - 10.1 [Designs Gallery](#101-designs-gallery)
 
-1. **Project Architecture**
-   - 1.1 High-Level Architecture Diagram
-   - 1.2 Data Flow (Medallion: Bronze → Silver → Gold)
-2. **Project Structure**
-   - 2.1 Repository Layout
-   - 2.2 Module Responsibilities
-3. **Core Components**
-   - 3.1 MQTT Telemetry Simulator (Ingestion)
-   - 3.2 Streaming Pipeline (Validation + Enrichment)
-   - 3.3 Real-Time OEE Engine
-   - 3.4 Isolation Forest Anomaly Detection
-   - 3.5 DuckDB Lakehouse + Analyst Queries
-   - 3.6 FastAPI Serving Layer
-4. **Prerequisites**
-5. **Steps to Run This Project**
-6. **API Reference**
-7. **Testing**
-8. **Kaggle Notebook**
+## Prerequisites:
 
----
+- **Python 3.10 or newer** (tested on 3.12)
+- **pip** for installing dependencies
+- ~150 MB free disk space (for the DuckDB lakehouse file + Python packages)
+- *(Optional)* Docker, only if you want to run the real Mosquitto/InfluxDB/Grafana stack in [docker/](./docker/docker-compose.yml)
 
-## Architecture Diagram
+No GCP account, no Spark cluster, and no GPU are required — the whole lakehouse runs in-process.
 
-```
- ┌─────────────────────────────────────────────────────────────────────┐
- │                       DE-02 ARCHITECTURE                             │
- └─────────────────────────────────────────────────────────────────────┘
+## 1. Project Architecture
 
-   [Factory Floor]        [Ingestion]        [Streaming]         [Lakehouse]
-  ┌──────────────┐      ┌────────────┐     ┌────────────┐      ┌────────────┐
-  │ 12 Machines  │ MQTT │   MQTT     │     │  Streaming │      │   DuckDB   │
-  │ CNC / HVAC / │─────>│  Telemetry │────>│  Pipeline  │─────>│ Bronze /   │
-  │  Conveyor    │      │ Simulator  │     │ (validate, │      │ Silver /   │
-  └──────────────┘      └────────────┘     │  enrich)   │      │  Gold      │
-                                           └─────┬──────┘      └─────┬──────┘
-                                                 │                   │
-                              ┌──────────────────┴───────┐           │
-                              v                           v           v
-                       ┌─────────────┐            ┌──────────────────────┐
-                       │  Isolation  │            │   DuckDB OLAP + SQL   │
-                       │   Forest    │            │   (sub-second query)  │
-                       │  (anomaly)  │            └──────────┬───────────┘
-                       └─────────────┘                       │
-                                                             v
-                                                  ┌──────────────────────┐
-                                                  │   FastAPI REST API    │
-                                                  │  /oee  /anomalies     │
-                                                  └──────────────────────┘
-```
-
----
-
-## Table of Contents — Explained (in brief)
-
-### 1. Project Architecture
 - An **open lakehouse** that mirrors the portfolio's GCP design on a single machine.
 - Sensor telemetry flows left-to-right: **simulate → validate → store → analyse → serve**.
 
-#### 1.1 High-Level Architecture Diagram
-- Shows the four planes: Factory Floor, Ingestion, Streaming, Lakehouse.
-- Anomaly scoring runs **inline** on the stream (zero extra latency), exactly like the Dataflow DoFn in the original design.
+### 1.1 High-Level Architecture Diagram
 
-#### 1.2 Data Flow (Medallion: Bronze → Silver → Gold)
+![architecture](./screenshots/architecture.jpeg)
+
+From the **"Industrial IoT Lakehouse Architecture"** image, the data crosses four planes:
+1. **Factory Floor** — a fleet of 12 machines (CNC / HVAC / Conveyor) emits sensor telemetry. Defined in [data/simulators/machines.py](./data/simulators/machines.py).
+2. **Ingestion** — the [MQTT telemetry simulator](./src/mqtt/simulator.py) produces JSON payloads shaped exactly like a real MQTT message body.
+3. **Streaming** — the [streaming pipeline](./src/streaming/pipeline.py) validates each message, routes good rows to Bronze and bad rows to the dead-letter queue, then builds Silver and Gold.
+4. **Lakehouse** — [DuckDB](./src/duckdb/lakehouse.py) stores the medallion tables and answers analyst SQL in sub-second time, which the [FastAPI service](./src/api/main.py) exposes over HTTP.
+
+Anomaly scoring runs **inline** on the stream (zero extra latency), exactly like the Dataflow DoFn in the original design.
+
+### 1.2 Data Flow (Medallion: Bronze → Silver → Gold)
+
+![data-flow-medallion](./screenshots/data-flow-medallion.jpeg)
+
+The lakehouse follows the **medallion architecture**, with the schema/partition contract defined in [src/iceberg/schemas.py](./src/iceberg/schemas.py):
+
 - **Bronze** — raw MQTT JSON exactly as received (audit/replay), invalid rows go to a dead-letter queue.
 - **Silver** — schema-validated + enriched with an anomaly score and flag.
 - **Gold** — aggregated OEE metrics partitioned by `machine_id / shift / date`.
 
-### 2. Project Structure
-#### 2.1 Repository Layout
-- Mirrors the portfolio repo: `src/mqtt`, `src/streaming`, `src/models`, `src/iceberg`, `src/duckdb`, plus `pipelines/`, `tests/`, `docker/`, `infrastructure/`, `dashboards/`, `kaggle/`.
+## 2. Project Structure
 
-#### 2.2 Module Responsibilities
-- Each folder maps to one architecture layer (ingestion, processing, storage, model, serving) so the codebase reads like the diagram.
+### 2.1 Repository Layout
 
-### 3. Core Components
-#### 3.1 MQTT Telemetry Simulator (Ingestion)
-- Generates JSON readings for 12 machines across 30-second windows, occasionally injecting fault signatures.
-
-#### 3.2 Streaming Pipeline (Validation + Enrichment)
-- Validates each message, routes good rows to Bronze and bad rows to the dead-letter queue, then builds Silver and Gold.
-
-#### 3.3 Real-Time OEE Engine
-- Implements ISO 22400 **OEE = Availability × Performance × Quality** at both window and roll-up level.
-
-#### 3.4 Isolation Forest Anomaly Detection
-- Unsupervised model scoring four sensor channels (temperature, vibration, RPM, power) to flag degradation.
-
-#### 3.5 DuckDB Lakehouse + Analyst Queries
-- Embedded OLAP engine holding the medallion tables and answering analyst SQL in sub-second time.
-
-#### 3.6 FastAPI Serving Layer
-- Exposes the Gold OEE and Silver anomaly data as JSON for any dashboard or frontend.
-
-### 4. Prerequisites
-- Python 3.10+ and `pip`. No cloud account, Docker, or GPU required.
-
-### 5. Steps to Run This Project
-- Install dependencies, run the pipeline, then start the API (see commands below).
-
-### 6. API Reference
-- REST endpoints for plant/line/machine OEE and the anomaly feed.
-
-### 7. Testing
-- `pytest` unit tests covering the OEE formula and the anomaly model.
-
-### 8. Kaggle Notebook
-- A polished notebook in `kaggle/` that builds the lakehouse story end-to-end with visualisations.
-
----
-
-## Project Structure
-
-```
-de02-iot-lakehouse/
+```text
+industrial-iot-lakehouse/
 ├── src/
 │   ├── mqtt/             # IoT ingestion — MQTT telemetry simulator
 │   │   └── simulator.py
@@ -172,20 +128,98 @@ de02-iot-lakehouse/
 └── README.md
 ```
 
----
+### 2.2 Module Responsibilities
 
-## Prerequisites
+Each folder maps to one architecture layer (ingestion, processing, storage, model, serving) so the codebase reads like the diagram.
+
+| Module | Architecture layer | File |
+|--------|--------------------|------|
+| MQTT simulator | Ingestion | [src/mqtt/simulator.py](./src/mqtt/simulator.py) |
+| Streaming pipeline | Stream processing | [src/streaming/pipeline.py](./src/streaming/pipeline.py) |
+| OEE engine | Real-time metrics | [src/streaming/oee.py](./src/streaming/oee.py) |
+| Anomaly model | ML scoring | [src/models/anomaly.py](./src/models/anomaly.py) |
+| Table schemas | Lakehouse contract | [src/iceberg/schemas.py](./src/iceberg/schemas.py) |
+| DuckDB store | Lake storage + OLAP | [src/duckdb/lakehouse.py](./src/duckdb/lakehouse.py) · [queries.py](./src/duckdb/queries.py) |
+| FastAPI service | Serving / dashboards | [src/api/main.py](./src/api/main.py) |
+| Pipeline driver | Orchestration | [pipelines/run_pipeline.py](./pipelines/run_pipeline.py) |
+
+## 3. Core Components
+
+### 3.1 MQTT Telemetry Simulator (Ingestion)
+
+The [MQTT telemetry simulator](./src/mqtt/simulator.py) generates JSON readings for 12 machines across 30-second windows, occasionally injecting fault signatures so the anomaly detector has something to catch.
+
+In the full architecture, factory sensors publish JSON telemetry over MQTT to an Eclipse Mosquitto broker, which bridges to GCP Pub/Sub. For a self-contained prototype we generate the *same JSON payload* in-process so the rest of the pipeline is identical to a real deployment. Each reading is shaped exactly like an MQTT message body:
+
+```json
+{
+  "machine_id": "CNC-01",
+  "machine_type": "CNC",
+  "shift": "A",
+  "event_ts": "2026-06-04T08:15:30",
+  "temperature_c": 58.2,
+  "vibration_mm_s": 2.1,
+  "spindle_rpm": 8200,
+  "power_kw": 9.4,
+  "units_produced": 12,
+  "units_defective": 0,
+  "planned_runtime_s": 30,
+  "actual_runtime_s": 28
+}
+```
+
+The fleet and its nominal sensor envelopes are defined in [data/simulators/machines.py](./data/simulators/machines.py).
+
+### 3.2 Streaming Pipeline (Validation + Enrichment)
+
+The [streaming pipeline](./src/streaming/pipeline.py) is the prototype's equivalent of the Apache Beam / Dataflow job. It runs the medallion flow end-to-end:
+
+- **Bronze ingest** — `validate_reading()` is a schema gate: a reading is rejected (sent to the dead-letter queue) when a field is missing or a sensor value falls outside the physically-valid envelope. Good rows land in `bronze_raw`, bad rows in `dead_letter`.
+- **Silver build** — the [Isolation Forest](./src/models/anomaly.py) is trained on the batch and scores every row inline; the anomaly score and flag are attached.
+- **Gold build** — Silver is aggregated into the OEE table via [aggregate_gold_oee()](./src/streaming/oee.py).
+
+### 3.3 Real-Time OEE Engine
+
+![oee-engine](./screenshots/oee-engine.jpeg)
+
+The [OEE engine](./src/streaming/oee.py) implements the ISO 22400 standard at both window and roll-up level:
+
+- **Availability** = actual_runtime / planned_runtime
+- **Performance** = actual_output / theoretical_max_output
+- **Quality** = good_units / total_units
+- **OEE** = Availability × Performance × Quality
+
+`compute_window_oee()` scores a single 30-second telemetry window, while `aggregate_gold_oee()` rolls readings up by `machine_id / shift / event_date` to match the Iceberg partition spec.
+
+### 3.4 Isolation Forest Anomaly Detection
+
+![anomaly-detection](./screenshots/anomaly-detection.jpeg)
+
+The [anomaly model](./src/models/anomaly.py) wraps scikit-learn's `IsolationForest` in a tiny class that the streaming pipeline calls the same way a Dataflow DoFn would. It is an **unsupervised** model scoring four physical sensor channels — temperature, vibration, spindle RPM and power draw — to flag degradation. In production this model is served inline so every sensor reading is scored with zero added latency.
+
+### 3.5 DuckDB Lakehouse + Analyst Queries
+
+[DuckDB](./src/duckdb/lakehouse.py) is an embedded, in-process OLAP engine that plays two roles from the architecture diagram at once:
+
+- **Lake Storage** → persists the Bronze / Silver / Gold medallion tables (a single `.duckdb` file stands in for Parquet on GCS).
+- **OLAP Engine** → answers analyst SQL in sub-second time.
+
+The analyst query catalogue in [src/duckdb/queries.py](./src/duckdb/queries.py) powers both the CLI summary and the REST API (plant OEE, OEE by line, OEE by machine, top anomalies, worst machines).
+
+### 3.6 FastAPI Serving Layer
+
+The [FastAPI service](./src/api/main.py) exposes the Gold OEE metrics and Silver anomaly feed over HTTP. It stands in for the Looker Studio / Grafana dashboards in the architecture diagram — any BI tool or frontend can consume these JSON endpoints. See [dashboards/README.md](./dashboards/README.md) for how each endpoint maps to a dashboard panel.
+
+## 4. Prerequisites
 
 - **Python 3.10 or newer** (tested on 3.12)
-- **pip** for installing dependencies
+- **pip** for installing dependencies — see [requirements.txt](./requirements.txt)
 - ~150 MB free disk space (for the DuckDB lakehouse file + Python packages)
-- *(Optional)* Docker, only if you want to run the real Mosquitto/Grafana stack in `docker/`
+- *(Optional)* Docker, only if you want to run the real Mosquitto/Grafana stack in [docker/docker-compose.yml](./docker/docker-compose.yml)
 
 No GCP account, no Spark cluster, and no GPU are required — the whole lakehouse runs in-process.
 
----
-
-## Steps to Run This Project
+## 5. Steps to Run This Project
 
 ```bash
 # 1. (Recommended) create a virtual environment
@@ -211,10 +245,12 @@ uvicorn src.api.main:app --reload
 pytest -q
 ```
 
-When you run step 3, you will see output like this:
+When you run step 3, the [pipeline driver](./pipelines/run_pipeline.py) prints a plant OEE summary to the terminal:
 
-```
-DE-02 Industrial IoT Lakehouse - pipeline starting...
+![pipeline-terminal](./screenshots/pipeline-terminal.jpeg)
+
+```text
+Industrial IoT Lakehouse - pipeline starting...
 Bronze ingested : 1440 readings
 Dead-letter rows: 0
 Silver built    : 1440 rows, 72 anomalies flagged
@@ -234,24 +270,20 @@ Conveyor    0.738   5616      127         13
 machine_id machine_type    oee  anomaly_count
     CNC-04          CNC 0.6769             13
    HVAC-01         HVAC 0.7055              0
-    CNC-03          CNC 0.7067             13
-    CNC-02          CNC 0.7115             15
-   HVAC-04         HVAC 0.7154              0
 
 === Top anomaly readings ===
 machine_id machine_type shift            event_ts  temperature_c  vibration_mm_s  power_kw  anomaly_score
     CNC-01          CNC     A 2026-06-04 06:04:30          105.0             9.9      24.0        -0.1906
-    CNC-02          CNC     A 2026-06-04 06:00:00          105.0             9.9      24.0        -0.1858
 
 Lakehouse tables: bronze=1440 silver=1440 gold=12
 Pipeline complete. Start the API with:  uvicorn src.api.main:app --reload
 ```
 
----
+## 6. API Reference
 
-## API Reference
+Once the API is running (`uvicorn src.api.main:app --reload`), the interactive Swagger UI is available at `http://127.0.0.1:8000/docs`:
 
-Once the API is running (`uvicorn src.api.main:app --reload`):
+![api-swagger](./screenshots/api-swagger.jpeg)
 
 | Method | Endpoint                | Description                                   |
 |--------|-------------------------|-----------------------------------------------|
@@ -263,7 +295,9 @@ Once the API is running (`uvicorn src.api.main:app --reload`):
 | GET    | `/anomalies`            | Top anomaly readings from the Isolation Forest|
 | GET    | `/machines/{machine_id}`| OEE + anomaly count for a single machine      |
 
-Example response for `GET /oee/plant`:
+All endpoints are defined in [src/api/main.py](./src/api/main.py). Example response for `GET /oee/plant`:
+
+![api-response](./screenshots/api-response.jpeg)
 
 ```json
 {
@@ -294,29 +328,57 @@ Example response for `GET /machines/CNC-04`:
 ]
 ```
 
----
-
-## Testing
+## 7. Testing
 
 ```bash
 pytest -q
 ```
 
-```
+![tests-terminal](./screenshots/tests-terminal.jpeg)
+
+```text
 ......                                                                   [100%]
 6 passed in 1.63s
 ```
 
-The suite covers the OEE formula (perfect window, factor product, zero-division safety, Gold partitioning) and the Isolation Forest detector (flags injected faults, requires fitting before scoring).
+The suite covers the OEE formula in [tests/test_oee.py](./tests/test_oee.py) (perfect window, factor product, zero-division safety, Gold partitioning) and the Isolation Forest detector in [tests/test_anomaly.py](./tests/test_anomaly.py) (flags injected faults, requires fitting before scoring).
 
----
+## 8. Kaggle Notebook
 
-## Kaggle Notebook
+A polished, presentation-ready notebook lives in [kaggle/industrial-iot-lakehouse.ipynb](./kaggle/industrial-iot-lakehouse.ipynb). It walks through building the lakehouse from scratch: synthetic IIoT data generation, exploratory analysis, real-time OEE calculation, and Isolation Forest anomaly detection — with charts throughout.
 
-A polished, presentation-ready notebook lives in [`kaggle/de02-industrial-iot-lakehouse.ipynb`](kaggle/de02-industrial-iot-lakehouse.ipynb).
-It walks through building the lakehouse from scratch: synthetic IIoT data generation, exploratory analysis, real-time OEE calculation, and Isolation Forest anomaly detection — with charts throughout. See [`kaggle/README.md`](kaggle/README.md) for how to upload and run it.
+![kaggle-notebook](./screenshots/kaggle-notebook.jpeg)
 
----
+See [kaggle/README.md](./kaggle/README.md) for how to upload and run it.
+
+## 9. Conclusion
+
+From this project, we learned how to:
+- **Design a streaming data architecture** and select the right tool for each layer (ingestion, processing, storage, serving).
+- **Simulate IoT telemetry** shaped exactly like real MQTT messages so the pipeline mirrors a production deployment.
+- **Build a medallion lakehouse** (Bronze → Silver → Gold) with schema validation and a dead-letter queue for fault tolerance.
+- **Compute real-time OEE** following the ISO 22400 standard at both window and roll-up level.
+- **Apply unsupervised machine learning** (Isolation Forest) inline on the stream to flag equipment degradation.
+- **Serve analytics over a REST API** as a stand-in for BI dashboards, runnable entirely on a laptop.
+
+***Thank you for reading, happy learning.***
+
+## 10. Appendix
+
+The production cloud target (GCP Pub/Sub, Dataflow, Iceberg on GCS, Looker/Grafana) is sketched as a Terraform reference in [infrastructure/README.md](./infrastructure/README.md) — none of it is required to run the prototype locally.
+
+### 10.1 Designs Gallery
+
+- Project Overview
+![Project Overview](./screenshots/project-overview.jpeg)
+- High-Level Architecture
+![High-Level Architecture](./screenshots/architecture.jpeg)
+- Medallion Data Flow (Bronze → Silver → Gold)
+![Medallion Data Flow](./screenshots/data-flow-medallion.jpeg)
+- Real-Time OEE Engine
+![Real-Time OEE Engine](./screenshots/oee-engine.jpeg)
+- Isolation Forest Anomaly Detection
+![Isolation Forest Anomaly Detection](./screenshots/anomaly-detection.jpeg)
 
 ## Tech Stack
 

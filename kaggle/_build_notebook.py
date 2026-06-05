@@ -1,6 +1,6 @@
 """
 Builder for the Kaggle notebook. Run:  python kaggle/_build_notebook.py
-Produces: kaggle/de02-industrial-iot-lakehouse.ipynb
+Produces: kaggle/industrial-iot-lakehouse.ipynb
 This keeps the notebook JSON valid and easy to regenerate.
 """
 import json
@@ -42,7 +42,7 @@ md(
 md(
     '<div style="background:#eef6f5;border-left:6px solid #2c5364;padding:16px 20px;'
     'border-radius:6px;font-family:Segoe UI,Arial;color:#22333b;">'
-    '<b>📌 Project DE-02.</b> Manufacturing plants generate millions of sensor events per day from '
+    '<b>📌 Industrial IoT Data Lakehouse.</b> Manufacturing plants generate millions of sensor events per day from '
     'CNC machines, conveyors and HVAC units &mdash; but the data is trapped in proprietary SCADA/PLC systems. '
     'This notebook builds an <b>open lakehouse</b> that ingests that telemetry, organises it into a '
     '<b>Bronze → Silver → Gold</b> medallion, computes <b>real-time OEE</b> '
@@ -348,7 +348,7 @@ notebook = {
     "nbformat_minor": 5,
 }
 
-out = os.path.join(os.path.dirname(__file__), "de02-industrial-iot-lakehouse.ipynb")
+out = os.path.join(os.path.dirname(__file__), "industrial-iot-lakehouse.ipynb")
 with open(out, "w", encoding="utf-8") as f:
     json.dump(notebook, f, indent=1, ensure_ascii=False)
 print(f"Wrote {out} with {len(cells)} cells")

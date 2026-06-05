@@ -8,7 +8,7 @@
 services:
   mosquitto:
     image: eclipse-mosquitto:2
-    container_name: de02-mosquitto
+    container_name: iiot-lakehouse-mosquitto
     ports:
       - "1883:1883"     # MQTT
       - "9001:9001"     # MQTT over WebSockets
@@ -17,19 +17,19 @@ services:
 
   influxdb:
     image: influxdb:2.7
-    container_name: de02-influxdb
+    container_name: iiot-lakehouse-influxdb
     ports:
       - "8086:8086"
     environment:
       DOCKER_INFLUXDB_INIT_MODE: setup
       DOCKER_INFLUXDB_INIT_USERNAME: admin
       DOCKER_INFLUXDB_INIT_PASSWORD: changeme123
-      DOCKER_INFLUXDB_INIT_ORG: de02
+      DOCKER_INFLUXDB_INIT_ORG: iiot-lakehouse
       DOCKER_INFLUXDB_INIT_BUCKET: telemetry
 
   grafana:
     image: grafana/grafana:11.3.0
-    container_name: de02-grafana
+    container_name: iiot-lakehouse-grafana
     ports:
       - "3000:3000"
     depends_on:

@@ -1,8 +1,8 @@
 # Kaggle Notebook — Industrial IoT Data Lakehouse
 
-This folder contains **`de02-industrial-iot-lakehouse.ipynb`**, a polished,
+This folder contains **`industrial-iot-lakehouse.ipynb`**, a polished,
 presentation-ready notebook titled *"Building an Industrial IoT Lakehouse from
-Scratch."* It tells the full DE-02 story in a single, self-contained notebook.
+Scratch."* It tells the full Industrial IoT Data Lakehouse story in a single, self-contained notebook.
 
 ## What's inside
 
@@ -23,7 +23,7 @@ data, so it runs on Kaggle with no external dataset attached.
 ## How to publish on Kaggle
 
 1. Go to **kaggle.com → Create → New Notebook**.
-2. **File → Import Notebook** and upload `de02-industrial-iot-lakehouse.ipynb`.
+2. **File → Import Notebook** and upload `industrial-iot-lakehouse.ipynb`.
 3. Click **Run All** — every cell executes in under a minute on a free CPU kernel.
 4. Add the suggested tags: `iot`, `anomaly-detection`, `manufacturing`,
    `time-series`, `data-engineering`.

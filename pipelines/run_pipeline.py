@@ -31,7 +31,7 @@ def _print_df(con, sql, title):
 
 
 def main():
-    print("DE-02 Industrial IoT Lakehouse - pipeline starting...")
+    print("Industrial IoT Lakehouse - pipeline starting...")
     con = connect()
     reset_lakehouse(con)
 
