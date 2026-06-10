@@ -27,15 +27,19 @@ def code(*lines):
     })
 
 
-# ---------------------------------------------------------------- Banner
+# ---------------------------------------------------------------- Banner (animated GIF hero)
 md(
     '<div style="background:linear-gradient(135deg,#0f2027,#203a43,#2c5364);'
-    'padding:34px;border-radius:14px;text-align:center;color:#ffffff;'
+    'padding:30px;border-radius:14px;text-align:center;color:#ffffff;'
     'font-family:Segoe UI,Arial,sans-serif;">'
+    '<img src="https://upload.wikimedia.org/wikipedia/commons/6/6d/Industrial_robots-transparent.gif" '
+    'width="160" alt="Industrial robot arm" style="margin-bottom:8px;" />'
     '<h1 style="margin:0;font-size:34px;letter-spacing:1px;">⚙️ Industrial IoT Data Lakehouse</h1>'
     '<h3 style="margin:8px 0 0 0;font-weight:400;color:#9fd3c7;">Real-Time OEE &amp; Anomaly Detection on Machine Telemetry</h3>'
     '<p style="margin-top:14px;color:#cfe8e2;">Building a manufacturing lakehouse from scratch &nbsp;|&nbsp; '
     'DuckDB &nbsp;•&nbsp; Isolation Forest &nbsp;•&nbsp; ISO 22400 OEE</p>'
+    '<p style="margin-top:10px;color:#9fd3c7;font-size:14px;">'
+    '🙏 If you find this notebook useful, an <b>upvote</b> is much appreciated!</p>'
     '</div>'
 )
 
@@ -332,9 +336,17 @@ md(
     "and serve the metrics through the project's FastAPI dashboard endpoints."
     "</div>"
 )
+# ---------------------------------------------------------------- Thank-you (animated GIF)
 md(
-    '<div style="text-align:center;color:#2c5364;font-family:Segoe UI,Arial;margin-top:20px;">'
-    '<b>Thanks for reading! ⚙️ If you found this useful, an upvote is appreciated.</b></div>'
+    '<div style="text-align:center;font-family:Segoe UI,Arial;margin-top:24px;">'
+    '<img src="https://media.giphy.com/media/3o6Zt6KHxJTbXCnSvu/giphy.gif" '
+    'width="360" alt="Thank you" style="border-radius:12px;" />'
+    '<div style="background:linear-gradient(90deg,#2c5364,#203a43);padding:18px 22px;'
+    'border-radius:10px;color:#fff;margin-top:14px;">'
+    '<h2 style="margin:0;">🙏 Thank You for Reading!</h2>'
+    '<p style="margin:8px 0 0 0;color:#9fd3c7;">If you found this notebook useful, an '
+    '<b>upvote</b> is much appreciated &mdash; happy learning! ⚙️</p>'
+    '</div></div>'
 )
 
 # ---------------------------------------------------------------- write
