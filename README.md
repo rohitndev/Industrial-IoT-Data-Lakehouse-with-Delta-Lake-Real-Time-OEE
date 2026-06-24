@@ -1,4 +1,4 @@
-# Industrial IoT Data Lakehouse with Real-Time OEE
+# Industrial IoT Data Lakehouse with Real-Time Overall Equipment Effectiveness (OEE)
 
 *A college-level, fully-working backend prototype of an Industrial IoT (IIoT) Data Lakehouse.*
 
